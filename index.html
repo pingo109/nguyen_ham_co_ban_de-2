@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hành Trình Toán Học: Giải Cứu Nguyên Hàm</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX for Math Rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap');
+        body { font-family: 'Nunito', sans-serif; user-select: none; }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+        
+        .btn-option {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-option:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .btn-option:active { transform: translateY(1px); }
+        
+        /* Animations */
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-2px, 0, 0); } 20%, 80% { transform: translate3d(4px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-6px, 0, 0); } 40%, 60% { transform: translate3d(6px, 0, 0); } }
+        
+        .pop { animation: pop 0.4s ease-out forwards; }
+        @keyframes pop { 0% { transform: scale(0.9); opacity: 0; } 50% { transform: scale(1.05); } 100% { transform: scale(1); opacity: 1; } }
+
+        .correct-bg { background: linear-gradient(to right, #10b981, #059669) !important; color: white !important; border-color: transparent !important; }
+        .wrong-bg { background: linear-gradient(to right, #ef4444, #dc2626) !important; color: white !important; border-color: transparent !important; }
+        
+        /* Tối ưu hóa Math Render cho Mobile */
+        .katex-display { overflow-x: auto; overflow-y: hidden; padding-bottom: 0.2rem; }
+        @media (max-width: 640px) {
+            .katex { font-size: 0.95em !important; }
+            .glass-panel { padding: 1.25rem !important; }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-900 via-purple-800 to-pink-700 min-h-screen text-slate-800 flex items-center justify-center p-3 sm:p-4">
+
+    <!-- Container chính của Game -->
+    <div id="game-container" class="w-full max-w-3xl glass-panel rounded-3xl p-5 sm:p-10 relative overflow-hidden text-white shadow-2xl">
+        <!-- Vùng render nội dung sẽ được JS chèn vào đây -->
+    </div>
+
+    <script>
+        // --- DỮ LIỆU CÂU HỎI ---
+        const questionsData = [
+            // CHẶNG 1: LÝ THUYẾT & CÔNG THỨC (7 Câu)
+            { level: "Chặng 1: Học Viện Lý Thuyết", q: "Cho hàm số $F(x)$ là một nguyên hàm của $f(x)$ trên $K$. Khẳng định nào luôn đúng với mọi $x \\in K$?", a: "$F'(x) = f(x)$", options: ["$f'(x) = F(x)$", "$F(x) = f(x) + C$", "$F'(x) = f'(x)$"] },
+            { level: "Chặng 1: Học Viện Lý Thuyết", q: "Khẳng định nào sau đây là đúng về nguyên hàm của đạo hàm?", a: "$\\int f'(x) dx = f(x) + C$", options: ["$\\int f'(x) dx = f'(x) + C$", "$\\int f'(x) dx = F(x) + C$", "$\\int f'(x) dx = f''(x) + C$"] },
+            { level: "Chặng 1: Học Viện Lý Thuyết", q: "Khẳng định nào sau đây SAI? (Giả sử các hàm liên tục)", a: "$\\int [f(x) \\cdot g(x)]dx = \\int f(x)dx \\cdot \\int g(x)dx$", options: ["$\\int [f(x) + g(x)]dx = \\int f(x)dx + \\int g(x)dx$", "$\\int kf(x)dx = k\\int f(x)dx$ (với $k \\neq 0$)", "$\\int [f(x) - g(x)]dx = \\int f(x)dx - \\int g(x)dx$"] },
+            { level: "Chặng 1: Học Viện Lý Thuyết", q: "Mệnh đề nào dưới đây đúng với mọi số thực $\\alpha \\neq -1$?", a: "$\\int x^\\alpha dx = \\frac{x^{\\alpha + 1}}{\\alpha + 1} + C$", options: ["$\\int x^\\alpha dx = \\alpha x^{\\alpha - 1} + C$", "$\\int x^\\alpha dx = x^{\\alpha + 1} + C$", "$\\int x^\\alpha dx = \\frac{x^{\\alpha - 1}}{\\alpha - 1} + C$"] },
+            { level: "Chặng 1: Học Viện Lý Thuyết", q: "Họ nguyên hàm của hàm số $f(x) = \\frac{1}{x}$ trên các khoảng xác định là:", a: "$\\ln |x| + C$", options: ["$\\ln x + C$", "$-\\frac{1}{x^2} + C$", "$e^x + C$"] },
+            { level: "Chặng 1: Học Viện Lý Thuyết", q: "Khẳng định nào sau đây về hàm lượng giác là ĐÚNG?", a: "$\\int \\cos x dx = \\sin x + C$", options: ["$\\int \\sin x dx = \\cos x + C$", "$\\int \\cos x dx = -\\sin x + C$", "$\\int \\sin x dx = \\sin x + C$"] },
+            { level: "Chặng 1: Học Viện Lý Thuyết", q: "Khẳng định nào sau đây về hàm mũ là ĐÚNG ($0 < a \\neq 1$)?", a: "$\\int a^x dx = \\frac{a^x}{\\ln a} + C$", options: ["$\\int a^x dx = a^x \\ln a + C$", "$\\int a^x dx = a^{x+1} + C$", "$\\int e^x dx = \\frac{e^x}{\\ln x} + C$"] },
+
+            // CHẶNG 2: BÀI TẬP ĐƠN GIẢN (7 Câu)
+            { level: "Chặng 2: Hang Động Luyện Tập", q: "Tìm họ nguyên hàm của hàm số $f(x) = 3x^2 + 2x - 1$.", a: "$x^3 + x^2 - x + C$", options: ["$6x + 2 + C$", "$x^3 + x^2 + x + C$", "$3x^3 + 2x^2 - x + C$"] },
+            { level: "Chặng 2: Hang Động Luyện Tập", q: "Tìm họ nguyên hàm của hàm số $f(x) = \\frac{2}{x^2}$.", a: "$-\\frac{2}{x} + C$", options: ["$\\frac{2}{x} + C$", "$-\\frac{1}{x} + C$", "$-2\\ln|x^2| + C$"] },
+            { level: "Chặng 2: Hang Động Luyện Tập", q: "Tìm họ nguyên hàm của hàm số $f(x) = e^x - 4^{x}$.", a: "$e^x - \\frac{4^x}{\\ln 4} + C$", options: ["$e^x - 4^x \\ln 4 + C$", "$e^x - \\frac{4^{x+1}}{x+1} + C$", "$e^x + \\frac{4^x}{\\ln 4} + C$"] },
+            { level: "Chặng 2: Hang Động Luyện Tập", q: "Tìm họ nguyên hàm của hàm số $f(x) = 2\\sin x + \\frac{1}{\\cos^2 x}$.", a: "$-2\\cos x + \\tan x + C$", options: ["$2\\cos x + \\tan x + C$", "$-2\\cos x - \\cot x + C$", "$2\\cos x - \\cot x + C$"] },
+            { level: "Chặng 2: Hang Động Luyện Tập", q: "Tìm họ nguyên hàm của hàm số $f(x) = \\frac{x+1}{x}$.", a: "$x + \\ln|x| + C$", options: ["$1 + \\ln|x| + C$", "$x - \\frac{1}{x^2} + C$", "$x + \\ln x + C$"] },
+            { level: "Chặng 2: Hang Động Luyện Tập", q: "Cho $F(x)$ là một nguyên hàm của $f(x) = 2x + 3$. Biết $F(0) = 1$, tìm $F(x)$.", a: "$F(x) = x^2 + 3x + 1$", options: ["$F(x) = x^2 + 3x - 1$", "$F(x) = x^2 + 3x$", "$F(x) = 2x^2 + 3x + 1$"] },
+            { level: "Chặng 2: Hang Động Luyện Tập", q: "Cho $F(x)$ là nguyên hàm của $f(x) = \\cos x$, biết $F(\\frac{\\pi}{2}) = 2$. Tính $F(0)$.", a: "$1$", options: ["$0$", "$2$", "$-1$"] },
+
+            // CHẶNG 3: BÀI TOÁN THỰC TẾ (6 Câu)
+            { level: "Chặng 2: Hang Động Luyện Tập", q: "Tìm họ nguyên hàm của hàm số $y = (2x - 1)^2$.", a: "$\\frac{4}{3}x^3 - 2x^2 + x + C$", options: ["$\\frac{1}{3}(2x-1)^3 + C$", "$\\frac{1}{2}(2x-1)^3 + C$", "$4x^3 - 4x^2 + x + C$"] },
+            { level: "Chặng 3: Lâu Đài Ứng Dụng", q: "Tốc độ của một chiếc xe là $v(t) = 2t + 5$ (m/s). Quãng đường xe đi được sau 4 giây đầu tiên là:", a: "$36$ m", options: ["$26$ m", "$41$ m", "$13$ m"] },
+            { level: "Chặng 3: Lâu Đài Ứng Dụng", q: "Số lượng vi khuẩn tăng với tốc độ $N'(t) = 500 e^{0.5t}$ (con/giờ). Ban đầu có $1000$ con. Số lượng vi khuẩn sau 2 giờ là:", a: "$1000e$ con", options: ["$500e$ con", "$1000e^{0.5}$ con", "$2000e$ con"] },
+            { level: "Chặng 3: Lâu Đài Ứng Dụng", q: "Hàm chi phí biên của một doanh nghiệp là $C'(x) = 3x^2 - 4x + 10$ (USD/SP). Chi phí cố định ($x=0$) là $100$ USD. Hàm tổng chi phí $C(x)$ là:", a: "$x^3 - 2x^2 + 10x + 100$", options: ["$x^3 - 4x^2 + 10x + 100$", "$6x - 4 + 100$", "$3x^3 - 2x^2 + 10x + 100$"] },
+            { level: "Chặng 3: Lâu Đài Ứng Dụng", q: "Một cái cây lớn lên với tốc độ $h'(t) = 2t + 3$ (cm/năm). Lúc mới trồng ($t=0$) cây cao $10$ cm. Chiều cao của cây sau 3 năm là:", a: "$28$ cm", options: ["$25$ cm", "$30$ cm", "$19$ cm"] },
+            { level: "Chặng 3: Lâu Đài Ứng Dụng", q: "Nước rò rỉ khỏi bể với tốc độ $V'(t) = -2t - 1$ (lít/phút). Ban đầu bể có $100$ lít. Lượng nước còn lại trong bể sau 5 phút là:", a: "$70$ lít", options: ["$60$ lít", "$80$ lít", "$100$ lít"] }
+        ];
+
+        // --- TRẠNG THÁI TRÒ CHƠI ---
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let lives = 3;
+        let isAnswering = false;
+
+        // Danh sách các câu châm ngôn về Toán học
+        const mathQuotes = [
+            '"Toán học là ngôn ngữ mà Thượng đế đã viết nên vũ trụ." <br><span class="text-sm italic opacity-80 mt-2 block">- Galileo Galilei -</span>',
+            '"Bản chất của toán học nằm ở sự tự do của nó." <br><span class="text-sm italic opacity-80 mt-2 block">- Georg Cantor -</span>',
+            '"Trong toán học, nghệ thuật đề xuất câu hỏi có giá trị cao hơn việc giải quyết nó." <br><span class="text-sm italic opacity-80 mt-2 block">- Georg Cantor -</span>',
+            '"Toán học không chỉ là những con số, phương trình, hay thuật toán: đó là sự thấu hiểu." <br><span class="text-sm italic opacity-80 mt-2 block">- William Paul Thurston -</span>',
+            '"Đừng lo lắng về những khó khăn của bạn trong toán học. Tôi đảm bảo với bạn rằng những khó khăn của tôi còn lớn hơn." <br><span class="text-sm italic opacity-80 mt-2 block">- Albert Einstein -</span>',
+            '"Toán học là môn thể thao của tinh thần." <br><span class="text-sm italic opacity-80 mt-2 block">- Khuyết danh -</span>'
+        ];
+
+        function getRandomQuote() {
+            return mathQuotes[Math.floor(Math.random() * mathQuotes.length)];
+        }
+
+        const container = document.getElementById('game-container');
+
+        // Tiện ích: Trộn mảng ngẫu nhiên
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // Tiện ích: Render Toán học
+        function renderMath() {
+            renderMathInElement(container, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false}
+                ],
+                throwOnError: false
+            });
+        }
+
+        // --- CÁC MÀN HÌNH ---
+
+        function showStartScreen() {
+            currentQuestionIndex = 0;
+            score = 0;
+            lives = 3;
+            
+            container.innerHTML = `
+                <div class="text-center pop flex flex-col items-center justify-center py-6 sm:py-10">
+                    <div class="text-5xl sm:text-6xl mb-4">🏰</div>
+                    <h1 class="text-3xl sm:text-5xl font-black mb-4 tracking-tight drop-shadow-md leading-tight">
+                        Hành Trình<br><span class="text-yellow-300">Nguyên Hàm</span>
+                    </h1>
+                    <p class="text-base sm:text-lg text-indigo-100 mb-6 sm:mb-8 max-w-md mx-auto px-2">
+                        Vương quốc Toán Học đang bị xâm lăng! Hãy trả lời đúng 20 thử thách từ mức độ Cơ Bản đến Thực Tế để bảo vệ vương quốc.
+                    </p>
+                    
+                    <div class="flex flex-wrap justify-center gap-3 sm:gap-4 mb-8 text-sm sm:text-lg font-bold">
+                        <div class="bg-white/20 px-3 sm:px-4 py-2 rounded-xl">❤️ 3 Mạng</div>
+                        <div class="bg-white/20 px-3 sm:px-4 py-2 rounded-xl">⚔️ 20 Cửa ải</div>
+                    </div>
+
+                    <button onclick="startGame()" class="bg-gradient-to-r from-yellow-400 to-yellow-500 text-yellow-900 font-black text-xl sm:text-2xl py-3 sm:py-4 px-8 sm:px-12 rounded-full hover:scale-105 transition-transform shadow-[0_0_20px_rgba(250,204,21,0.5)] w-full sm:w-auto">
+                        BẮT ĐẦU CHIẾN ĐẤU
+                    </button>
+                </div>
+            `;
+            renderMath();
+        }
+
+        function startGame() {
+            showQuestion();
+        }
+
+        function showQuestion() {
+            isAnswering = false;
+            if (currentQuestionIndex >= questionsData.length) {
+                showVictoryScreen();
+                return;
+            }
+
+            const qData = questionsData[currentQuestionIndex];
+            const allOptions = shuffleArray([qData.a, ...qData.options]);
+            
+            const progressPct = (currentQuestionIndex / questionsData.length) * 100;
+
+            container.innerHTML = `
+                <div class="fade-in">
+                    <!-- Header: Stats (Responsive) -->
+                    <div class="flex flex-col sm:flex-row justify-between items-center mb-5 sm:mb-6 text-base sm:text-xl font-bold bg-black/20 p-3 sm:p-4 rounded-2xl gap-2 sm:gap-0">
+                        <div class="w-full sm:w-auto flex justify-between items-center">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xl sm:text-2xl">🪙</span> ${score}
+                            </div>
+                            <!-- Hiển thị mạng bên cạnh điểm số trên Mobile -->
+                            <div class="flex sm:hidden items-center gap-1 text-sm">
+                                ${'❤️'.repeat(lives)}${'🖤'.repeat(3 - lives)}
+                            </div>
+                        </div>
+                        <div class="text-center text-xs sm:text-base text-yellow-200 uppercase tracking-widest font-black order-last sm:order-none w-full sm:w-auto mt-1 sm:mt-0">
+                            ${qData.level}
+                        </div>
+                        <!-- Hiển thị mạng góc phải trên PC -->
+                        <div class="hidden sm:flex items-center gap-1">
+                            ${'❤️'.repeat(lives)}${'🖤'.repeat(3 - lives)}
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="w-full bg-black/30 h-2 sm:h-3 rounded-full mb-6 sm:mb-8 overflow-hidden">
+                        <div class="bg-gradient-to-r from-green-400 to-emerald-500 h-full transition-all duration-500" style="width: ${progressPct}%"></div>
+                    </div>
+
+                    <!-- Question -->
+                    <div class="bg-white text-slate-800 rounded-3xl p-5 sm:p-8 mb-6 sm:mb-8 shadow-xl relative text-center min-h-[100px] sm:min-h-[120px] flex items-center justify-center">
+                        <div class="absolute -top-4 sm:-top-5 left-1/2 -translate-x-1/2 bg-indigo-600 text-white px-3 sm:px-4 py-1 rounded-full text-xs sm:text-sm font-bold shadow-md border-2 border-white whitespace-nowrap">
+                            Câu ${currentQuestionIndex + 1} / ${questionsData.length}
+                        </div>
+                        <h2 class="text-lg sm:text-2xl font-bold leading-relaxed w-full overflow-hidden">${qData.q}</h2>
+                    </div>
+
+                    <!-- Options -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4" id="options-container">
+                        ${allOptions.map((opt, idx) => `
+                            <button onclick="handleAnswer(this, '${opt.replace(/'/g, "\\'")}', '${qData.a.replace(/'/g, "\\'")}')" 
+                                class="btn-option bg-white/10 hover:bg-white/20 border border-white/30 text-white rounded-2xl p-3 sm:p-5 text-base sm:text-xl font-semibold text-center break-words flex items-center justify-center min-h-[70px] sm:min-h-[80px]">
+                                <span class="w-full">${opt}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            renderMath();
+        }
+
+        function handleAnswer(btnElement, selectedOpt, correctOpt) {
+            if (isAnswering) return;
+            isAnswering = true;
+
+            const isCorrect = selectedOpt === correctOpt;
+
+            // Highlight buttons
+            const buttons = document.querySelectorAll('.btn-option');
+            buttons.forEach(btn => {
+                btn.style.pointerEvents = 'none'; // Disable clicks
+                // Re-render math context from button text to compare properly if needed, but direct text compare works since we passed raw string
+                if (btn.innerText.trim() === correctOpt.replace(/\$/g, '').trim() || btn.innerHTML.includes(correctOpt)) {
+                    // Try to guess the right button. It's better to check the onclick text
+                }
+            });
+
+            if (isCorrect) {
+                btnElement.classList.add('correct-bg', 'pop');
+                score += 100;
+                setTimeout(() => {
+                    currentQuestionIndex++;
+                    showQuestion();
+                }, 1200);
+            } else {
+                btnElement.classList.add('wrong-bg', 'shake');
+                lives--;
+                
+                // Find and highlight correct answer
+                buttons.forEach(btn => {
+                    if (btn.getAttribute('onclick').includes(`'${correctOpt.replace(/'/g, "\\'")}'`)) {
+                        btn.classList.add('correct-bg');
+                    }
+                });
+
+                setTimeout(() => {
+                    if (lives <= 0) {
+                        showGameOverScreen();
+                    } else {
+                        currentQuestionIndex++;
+                        showQuestion();
+                    }
+                }, 2000);
+            }
+        }
+
+        function showGameOverScreen() {
+            container.innerHTML = `
+                <div class="text-center fade-in py-6 sm:py-10 flex flex-col items-center">
+                    <div class="text-6xl sm:text-7xl mb-4">💔</div>
+                    <h1 class="text-3xl sm:text-5xl font-black mb-2 text-red-300">THẤT BẠI!</h1>
+                    <p class="text-lg sm:text-xl mb-6 px-4">Bạn đã hết sinh lực tại câu số ${currentQuestionIndex + 1}.</p>
+                    
+                    <div class="bg-black/20 rounded-2xl p-6 mb-8 w-full max-w-sm">
+                        <div class="text-sm text-indigo-200 uppercase tracking-widest mb-1">Điểm số thu thập</div>
+                        <div class="text-5xl font-black text-yellow-400">🪙 ${score}</div>
+                    </div>
+
+                    <button onclick="showStartScreen()" class="bg-white text-indigo-900 font-bold text-lg sm:text-xl py-3 px-8 sm:px-10 rounded-full hover:bg-gray-100 transition-colors shadow-lg mb-8">
+                        Chơi Lại Từ Đầu
+                    </button>
+
+                    <!-- Châm ngôn Toán học -->
+                    <div class="mt-4 p-5 bg-white/10 rounded-xl w-full max-w-md border border-white/20 shadow-inner">
+                        <p class="text-indigo-100 font-medium leading-relaxed text-base sm:text-lg">
+                            ${getRandomQuote()}
+                        </p>
+                    </div>
+                </div>
+            `;
+            renderMath();
+        }
+
+        function showVictoryScreen() {
+            container.innerHTML = `
+                <div class="text-center pop py-6 sm:py-10 flex flex-col items-center">
+                    <div class="text-6xl sm:text-7xl mb-4">👑</div>
+                    <h1 class="text-3xl sm:text-5xl font-black mb-2 text-yellow-300">CHIẾN THẮNG!</h1>
+                    <p class="text-lg sm:text-xl mb-6 text-indigo-100 px-4">Bạn đã vượt qua toàn bộ ${questionsData.length} thử thách và giải cứu Vương Quốc!</p>
+                    
+                    <div class="bg-white/20 rounded-3xl p-6 sm:p-8 mb-8 w-full max-w-sm border border-yellow-300/50 shadow-[0_0_30px_rgba(250,204,21,0.2)]">
+                        <div class="text-sm text-indigo-100 uppercase tracking-widest mb-2">Tổng điểm kỷ lục</div>
+                        <div class="text-5xl sm:text-6xl font-black text-yellow-400 drop-shadow-lg mb-4">🪙 ${score}</div>
+                        <div class="text-base sm:text-lg font-bold">Mạng còn lại: ${'❤️'.repeat(lives)}</div>
+                    </div>
+
+                    <button onclick="showStartScreen()" class="bg-gradient-to-r from-green-400 to-emerald-500 text-white font-bold text-lg sm:text-xl py-3 px-8 sm:px-10 rounded-full hover:scale-105 transition-transform shadow-lg mb-8">
+                        Chơi Lại Lần Nữa
+                    </button>
+
+                    <!-- Châm ngôn Toán học -->
+                    <div class="mt-4 p-5 bg-white/10 rounded-xl w-full max-w-md border border-yellow-300/30 shadow-inner">
+                        <p class="text-indigo-100 font-medium leading-relaxed text-base sm:text-lg">
+                            ${getRandomQuote()}
+                        </p>
+                    </div>
+                </div>
+            `;
+            renderMath();
+        }
+
+        // Bắt đầu game khi load xong
+        window.onload = showStartScreen;
+    </script>
+</body>
+</html>
